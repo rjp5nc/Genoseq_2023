@@ -42,6 +42,10 @@ VCF_IN="/scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/snpeff/mito.split.
 OUT_GFF="${SNPEFF_HOME}/genes.snpeff.gff3"
 OUT_VCF="${SNPEFF_HOME}/output.ann.vcf"
 
+
+
+grep -n "^     CDS" /scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/snpeff/data/US_DOBTUS/genes.gbk | head
+grep -A3 "^     CDS" /scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/snpeff/data/US_DOBTUS/genes.gbk | head -40
 # -------------------------
 # ENV
 # -------------------------

@@ -75,7 +75,7 @@ long_mat_plot <- ggplot(long_mat, aes(x = Similarity)) +
   theme_bw() + 
   xlab("Similarity") + ylim(0,15000) + xlim(0.5,1.05) + 
   ylab("Frequency") +
-  geom_vline(xintercept = 0.975, linetype = "dashed", color = "red") 
+  geom_vline(xintercept = 0.965, linetype = "dashed", color = "red") 
 
 ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/long_mat_genomic_plot.png", plot = long_mat_plot, width = 6, height = 4, dpi = 300)
 

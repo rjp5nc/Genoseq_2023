@@ -91,3 +91,9 @@ echo "== Groups =="
 awk -F'\t' 'NR>1 {split($8,t,";"); g=t[1]
   if ($8 ~ /Chloroplast/) g="Plastid"; else if ($8 ~ /Mitochondria/) g="Mitochondria"
   n[g]++} END {for (k in n) print n[k], k}' ssu_classified.tsv | sort -k1,1nr
+
+
+
+cd /scratch/rjp5nc/vorticella/rrna_v2_barrnap110
+  awk -F'\t' 'NR==1 || !seen[$1]++' ssu_classified.tsv > ssu_classified_dedup.tsv
+  column -t -s$'\t' ssu_classified_dedup.tsv | less -S

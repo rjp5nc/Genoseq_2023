@@ -833,7 +833,7 @@ p_pairwise_all <- ggplot(
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", linewidth = 0.6, color = "grey40") +
   geom_point(size = 2.6, alpha = 0.85, position = position_jitter(width = 0.05, height = 0.05)) +
   facet_wrap(~ gene, scales = "free") +
-  theme_bw() +
+  theme_bw() + xlim(0,80) + ylim(0,200)
   theme(panel.grid.minor = element_blank(), axis.text.x = element_text(angle = 0), legend.position = "right") +
   labs(
     x = "pN (nonsyn fixed-difference count)",
@@ -845,7 +845,7 @@ p_pairwise_all <- ggplot(
   )
 
 ggsave(OUT_PAIRWISE_ALL_PNG, p_pairwise_all, width = 16, height = 10, dpi = 300)
-ggsave(sub("\\.png$", ".pdf", OUT_PAIRWISE_ALL_PNG), p_pairwise_all, width = 16, height = 10, device = cairo_pdf)
+ggsave(sub("\\.png$", ".pdf", OUT_PAIRWISE_ALL_PNG), p_pairwise_all, width = 8.5, height = 11, device = cairo_pdf)
 log_msg("Wrote: ", OUT_PAIRWISE_ALL_PNG)
 
 
@@ -857,6 +857,115 @@ log_msg("Wrote: ", OUT_PAIRWISE_ALL_PNG)
 
 
 
+
+pairwise_all$gene <- sub("^cds_transcript_", "", pairwise_all$gene)
+
+library(patchwork)
+
+plots_by_gene <- lapply(
+  split(pairwise_all, pairwise_all$gene),
+  function(df) {
+    ggplot(
+      df,
+      aes(x = pN, y = pS, color = pair, shape = comparison_group)
+    ) +
+      geom_abline(
+        slope = 1, intercept = 0,
+        linetype = "dashed", linewidth = 0.6, color = "grey40"
+      ) +
+      geom_point(
+        size = 2.6, alpha = 0.85,
+        position = position_jitter(width = 0.05, height = 0.05)
+      ) +
+      theme_bw() +
+      coord_cartesian(xlim = c(0, 60), ylim = c(0, 200)) +
+      labs(title = unique(df$gene)) +
+      theme(
+        legend.position = "none",
+        panel.grid.minor = element_blank(),
+        plot.title = element_text(
+          size = 9,        # try 8–10 depending on density
+          face = "bold",
+          hjust = 0.5      # center title
+        )
+      )
+  }
+)
+
+p_pairwise_all <- wrap_plots(plots_by_gene, ncol = 7) +
+  plot_annotation(
+    title = "Pairwise pS vs pN between all mitotypes",
+    subtitle = "Dashed line shows pN = pS"
+  )
+
+ggsave(OUT_PAIRWISE_ALL_PNG, p_pairwise_all, width = 16, height = 10, dpi = 300)
+ggsave(sub("\\.png$", ".pdf", OUT_PAIRWISE_ALL_PNG), p_pairwise_all, width = 12, height = 6, device = cairo_pdf)
+log_msg("Wrote: ", OUT_PAIRWISE_ALL_PNG)
+
+
+
+
+
+
+ncol_grid <- 7
+ncol_grid <- 7
+split_df <- split(pairwise_all, pairwise_all$gene)
+
+plots_by_gene <- lapply(
+  seq_along(split_df),
+  function(i) {
+
+    df <- split_df[[i]]
+    col_id <- ((i - 1) %% ncol_grid) + 1
+
+    ggplot(
+      df,
+      aes(x = pN, y = pS, color = pair, shape = comparison_group)
+    ) +
+      geom_abline(
+        slope = 1, intercept = 0,
+        linetype = "dashed", linewidth = 0.6, color = "grey40"
+      ) +
+      geom_point(
+        size = 2.6, alpha = 0.85,
+        position = position_jitter(width = 0.05, height = 0.05)
+      ) +
+      coord_cartesian(xlim = c(0, 60), ylim = c(0, 200)) +
+      labs(
+        title = unique(df$gene),
+        x = NULL,   # remove per-panel x label
+        y = if (col_id == 1) "pS (syn fixed-difference count)" else NULL
+      ) +
+      theme_bw() +
+      theme(
+        legend.position = "none",
+        panel.grid.minor = element_blank(),
+        plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+      )
+  }
+)
+
+library(cowplot)
+
+p_pairwise_all <- wrap_plots(plots_by_gene, ncol = 7) +
+  plot_annotation(
+    title = "Pairwise pS vs pN between all mitotypes",
+    subtitle = "Dashed line shows pN = pS"
+  )
+
+final_plot <- ggdraw(p_pairwise_all) +
+  draw_label(
+    "pN (nonsyn fixed-difference count)",
+    x = 0.5, y = 0.02,
+    hjust = 0.5,
+    size = 12
+  )
+
+
+
+ggsave(OUT_PAIRWISE_ALL_PNG, final_plot, width = 16, height = 10, dpi = 300)
+ggsave(sub("\\.png$", ".pdf", OUT_PAIRWISE_ALL_PNG), final_plot, width = 12, height = 6, device = cairo_pdf)
+log_msg("Wrote: ", OUT_PAIRWISE_ALL_PNG)
 
 
 

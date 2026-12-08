@@ -23,3 +23,13 @@ makeblastdb \
   -out "$BASE/databases/blast/silva_ssu"
 
 echo "Database build completed: $(date)"
+
+
+
+module load blast/2.17.0
+
+BASE=/scratch/rjp5nc/ssu_analysis
+
+blastdbcmd \
+  -db "$BASE/databases/blast/silva_ssu" \
+  -info

@@ -12,4 +12,5 @@
 
 
 mkdir -p /scratch/rjp5nc/rawdata
+
 cp -r /project/berglandlab/Robert/shortread_data/data/01.RawData/* /scratch/rjp5nc/rawdata/

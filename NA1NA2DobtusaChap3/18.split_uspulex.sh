@@ -9,7 +9,7 @@
 #SBATCH -e /scratch/rjp5nc/err/FilterVCFs.err # Standard error
 #SBATCH -p standard
 #SBATCH --account berglandlab
-#SBATCH --array=1-13
+#SBATCH --array=1-13%10
 
 module load bcftools
 

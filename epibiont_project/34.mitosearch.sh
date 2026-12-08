@@ -35,3 +35,33 @@ awk -F'\t' '{g[$2][$1]=1} END {for (c in g) {n=0; for (p in g[c]) n++; print c"\
 awk -F'\t' 'NR==FNR {d[$1]=$2"\t"$3"\t"$4; next} {print $0"\t"d[$1]}' \
   ../coverage_v2/contig_length_depth_gc.tsv hit_counts.tsv \
   | awk 'BEGIN{print "contig\tn_proteins\tlength\tdepth\tgc"} {print}' | column -t | head -40
+
+
+
+cd /scratch/rjp5nc/vorticella/vort_mito
+w=/scratch/rjp5nc/vorticella
+
+# 1. Protein accession -> name
+grep ">" ciliate_mito_prot.fa | sed 's/>//' \
+  | awk '{id=$1; name=$0
+          if (match(name,/\[protein=[^]]+\]/)) name=substr(name,RSTART+9,RLENGTH-10)
+          else if (match(name,/\[gene=[^]]+\]/)) name=substr(name,RSTART+6,RLENGTH-7)
+          else name="NA"
+          print id"\t"name}' > prot_names.tsv
+head -3 prot_names.tsv
+
+# 2. Summary per contig
+awk -F'\t' 'FILENAME==ARGV[1] {nm[$1]=$2; next}
+  FILENAME==ARGV[2] {d[$1]=$2"\t"$3"\t"$4; next}
+  { if (!(($2,$1) in seen)) { seen[$2,$1]=1; pl[$2]=pl[$2] (pl[$2]?"; ":"") nm[$1]; np[$2]++ }
+    if ($3>bp[$2]) bp[$2]=$3 }
+  END { for (c in np) print c"\t"np[c]"\t"bp[c]"\t"d[c]"\t"pl[c] }' \
+  prot_names.tsv $w/coverage_v2/contig_length_depth_gc.tsv ciliate_mito_hits.tsv \
+  | sort -t$'\t' -k2,2nr \
+  | awk 'BEGIN{OFS="\t"; print "contig","n_prot","best_pid","length","depth","gc","proteins"} {print}' \
+  > mito_contig_summary.tsv
+
+column -t -s$'\t' mito_contig_summary.tsv | head -40
+
+# 3. Likely Vorticella mito subset
+awk -F'\t' 'NR==1 || ($5>=70 && $5<=250 && $6>=28 && $6<=36)' mito_contig_summary.tsv | column -t -s$'\t'

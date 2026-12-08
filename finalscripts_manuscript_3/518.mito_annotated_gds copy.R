@@ -17,8 +17,8 @@ library(SeqArray)
 options(mc.cores = 1)
 Sys.setenv(OMP_NUM_THREADS = "1")
 
-in_vcf  <- "/scratch/rjp5nc/UK2022_2024/allsites_mito/usdobtusa_mito_allsites.annot2.clean.vcf.gz"
-out_gds <- "/scratch/rjp5nc/UK2022_2024/allsites_mito/usdobtusa_mito_allsites.annot2.ALL.gds"
+in_vcf  <- "/scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/usdobtusa_mito_allsites_all.haploid.annotated2.vcf.gz"
+out_gds <- "/scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/usdobtusa_mito_allsites_all.haploid.annotated2.gds"
 
 # Import ALL INFO fields and ALL FORMAT fields (GT + PL,DP,AD)
 # storage.option=ZIP_RA is the most stable choice across builds

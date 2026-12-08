@@ -58,4 +58,16 @@ bcftools view -i 'QUAL>=30' -v snps -m2 -M2 vort_bin/vort_mito_snps.vcf.gz \
 echo "== Pure vs mixed per sample-site (pure: AF<0.1 or >0.9) =="
 awk -F'\t' 'NR>1 {for (i=3;i<=NF;i++) if ($i!="NA") {
     c = ($i<0.1 || $i>0.9) ? "pure" : "mixed"; n[c]++ }}
-  END {for (k in n) print k"\t"n[k]}' vort_bin/vort_mito_af.tsv
+  END {for (k in n) print k"\t"n[k]}' vort_bin/vort_mito_af.
+  
+
+
+
+
+
+
+
+
+
+
+

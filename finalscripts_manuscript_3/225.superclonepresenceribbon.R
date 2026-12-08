@@ -9,10 +9,11 @@ library(dplyr)
 library(viridis)
 library(dplyr)
 library(data.table)
+library(patchwork)
 
 metadata_with_clone <- read.csv("/project/berglandlab/Robert/UKSequencing2022_2024/old_stuff/metadata_with_clone.csv", header = TRUE)
 metadata_with_clone <- subset(metadata_with_clone, clone !="Blank" & clone !="BLANK")
-mitotypes <- read.csv("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/mito_types.csv")
+mitotypes <- read.csv("/scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/mito_types.csv")
 genomic_types <- read.csv("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/genomic_types_v2.csv")
 
 
@@ -41,15 +42,17 @@ genomic_types_extended <- rbind(
 
 genomic_types2 <- genomic_types_extended %>%
   left_join(metadata_with_clone, by = c("CloneA" = "Well")) %>%
-  left_join(mitotypes, by = c("CloneA" = "CloneA"))
+  left_join(mitotypes, by = c("CloneA" = "sampleA"))
 
 genomic_types2 <- subset(genomic_types2, date != "2023" & date != "2024")
 
 
 genomic_types_filtered <- genomic_types2 %>%
-  select(CloneA, date, Group.x, accuratelocation, Group.y) %>%
-  rename(superclone = Group.x,
-         mitotype = Group.y)
+  dplyr::select(all_of(c("CloneA", "date", "Group.x", "accuratelocation", "Group.y"))) %>%
+  dplyr::rename(
+    superclone = "Group.x",
+    mitotype   = "Group.y"
+  )
 
 
 genomic_types_clean <- genomic_types_filtered %>%
@@ -103,9 +106,30 @@ ggplot(mitotype_counts,
 
 dev.off()
 
+library(dplyr)
 
+mitotype_sum <- mitotype_counts %>%
+  group_by(accuratelocation, mitotype) %>%
+  summarise(total = sum(count), .groups = "drop")
 
+mitotype_sum
 
+p_mitotype <- 
+ggplot(mitotype_counts,
+       aes(x = date, 
+           stratum = mitotype, 
+           alluvium = mitotype, 
+           y = count,
+           label = mitotype)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.3, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_viridis_d(option = "C") +
+  theme_bw() + facet_grid(~accuratelocation, scales = "free_x")+
+    theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "mitotype Transitions Over Time",
+       y = "Count",
+       x = "Timepoint")
 
 
 
@@ -139,7 +163,7 @@ ggplot(superclone_counts,
            stratum = superclone,
            alluvium = superclone,
            y = count,
-           fill = superclone,
+          # fill = superclone,
            label = superclone)) +
   geom_flow(alpha = 0.5, width = 0.3) +
   geom_stratum(width = 0.3, color = "grey30") +
@@ -161,10 +185,41 @@ dev.off()
 
 
 
+# -------------------------------
+# Figure 2: Superclones over time (by pond)
+# -------------------------------
+p_superclone_time <- ggplot(superclone_counts,
+       aes(x = date,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+#           fill = superclone,
+           label = superclone)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.6, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_manual(values = fill_colors, breaks = other_clones) + theme_bw() + facet_grid(~accuratelocation, scales = "free_x") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Superclones Over Time",
+       y = "Count",
+       x = "Timepoint")
 
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts.pdf",
+  plot = p_superclone_time,
+  width = 16,
+  height = 5
+)
 
+supermito_time <- p_superclone_time / p_mitotype +
+  plot_annotation(tag_levels = "A")
 
-
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/supermito_counts.pdf",
+  plot = supermito_time,
+  width = 12,
+  height = 9
+)
 
 
 
@@ -344,59 +399,342 @@ dev.off()
 
 
 
+# ---- Step 1: Open GDS file ----
+
+metadata <- read.csv("/project/berglandlab/Robert/UKSequencing2022_2024/old_stuff/2022_2024seqmetadata20250131.csv", header = TRUE)
+metadata_with_clone <- read.csv("/project/berglandlab/Robert/UKSequencing2022_2024/old_stuff/metadata_with_clone.csv", header = TRUE)
+
+samples <- read.csv("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/Sample_ID_Species_merged_20250627.csv")
+
+usobtusasamps <- subset(samples, Species == "Daphnia obtusa" & Continent == "NorthAmerica")
+metadata_with_clone$clone <- trimws(metadata_with_clone$clone)
+
+metadata_with_clone <- subset(metadata_with_clone, clone !="Blank")
+metadata_with_clone <- subset(metadata_with_clone, clone !="BLANK")
+
+head(metadata)
+metadata$clone <- trimws(metadata$clone)
+metadata <- metadata %>% 
+  filter(!tolower(clone) %in% c("blank", "blanks", "na", "missing"))
+
+df1 <- read.csv("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/genomic_types_v2.csv")
+df2 <- read.csv("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/mito_types_v2.csv")
+
+genomictypes <- df1[, c(3,4)]
+mitotypes <- df2[, c(2,3)]
+
+types <- merge(genomictypes,mitotypes, by="CloneA")
+
+types$types <- paste(types$Group.x, types$Group.y, sep ="_")
+
+table(types$types)
+table(types$Group.x)
+table(types$Group.y)
+
+type_counts <- as.data.frame(table(types$types))
+
+# Rename columns
+colnames(type_counts) <- c("Type", "Count")
+
+# View the table
+print(type_counts)
+
+# Optional: sort by count descending
+type_counts <- type_counts[order(-type_counts$Count), ]
+
+# Save to CSV
+write.csv(type_counts, "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/type_counts.csv", row.names = FALSE)
+
+library(tidyverse)
+
+combos <- types %>%
+  count(across(2:4))
+
+png("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/genxmitotypes.png", res = 300, width = 2000, height = 3000)
+
+# Make a bar plot
+ggplot(combos, aes(x = Group.x, y = n, col=Group.y)) +
+  geom_point(position = position_jitter(width = 0.2, height = 0)) +
+  ylim(0,55)+
+    geom_text(aes(label = n), vjust = -0.5, size = 4) +  # add counts above points
+  labs(x = "Superclone", y = "Mitotype", title = "Counts of A_*, B_*, etc. grouped by prefix") +
+  theme_bw()
+
+dev.off()
+
+subset(types, Group.y == "E" | Group.y == "F")
+
+subset(types, Group.x == "A")
 
 
 
-# bcftools query -f '[%SAMPLE\t%GT\n]' /scratch/rjp5nc/UK2022_2024/mito_vcf/merged_gvcf/usdobtusa_mito_combined.g.vcf.gz | \
-#  awk '{print $1,$2}' > /scratch/rjp5nc/UK2022_2024/mito_vcf/merged_gvcf/usdobtusa_mito_combined.genotypes.tsv
 
 
-library(vcfR)
-
-# Read your VCF file
-vcf <- read.vcfR("/scratch/rjp5nc/snapp5/usdobtusa_mito_biallelic.vcf.gz")
-samples <- colnames(vcf@gt)[-1]  # first column is "FORMAT", remove it
-samples
-#14601 sites
-
-samplesdf <- as.data.frame(samples)
 
 
-samplesdf2 <- samplesdf %>%
-  left_join(genomic_types_clean, by = c("samples" = "CloneA"))
+metadata_with_cloneA_label_no_NA_filtered <- read.csv("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/Gilmer_A_het_blocks_all.csv")
+
+metadata_with_cloneA_label_no_NA_filtered$signature <-
+  sprintf("%08d", metadata_with_cloneA_label_no_NA_filtered$signature)
+
+A_signature_counts <- metadata_with_cloneA_label_no_NA_filtered %>%
+  mutate(
+    date = as.Date(date, format = "%m/%d/%Y"),
+    superclone = paste0("A_", signature)
+  ) %>%
+  count(superclone, accuratelocation, date, name = "count")
 
 
-ind1 <- "Gilmer5_F7"
-ind2 <- "Gilmer5_G6"
+superclone_counts_nonA <- genomic_types_clean %>%
+  mutate(date = as.Date(date, format = "%m/%d/%Y")) %>%
+  filter(!is.na(date)) %>%
+  group_by(superclone, accuratelocation, date) %>%
+  summarise(count = n(), .groups = "drop") %>%
+  filter(superclone != "A")   # drop old aggregated A
 
-# Function to convert genotypes to numeric
-geno_numeric <- function(gt) {
-  gt[gt %in% c("./.", ".")] <- NA
-  num <- rep(NA, length(gt))
-  num[gt %in% c("0/0", "0|0")] <- 0
-  num[gt %in% c("0/1", "1/0", "0|1", "1|0")] <- 1
-  num[gt %in% c("1/1", "1|1")] <- 2
-  return(num)
-}
+# A_signature_counts already has: superclone, accuratelocation, date, count
+# (make sure date is Date)
+A_signature_counts2 <- A_signature_counts %>%
+  mutate(date = as.Date(date)) %>%
+  select(superclone, accuratelocation, date, count)
+
+# Combine: non-A + A signatures
+superclone_counts_fixed <- bind_rows(superclone_counts_nonA, A_signature_counts2) %>%
+  arrange(accuratelocation, date, superclone)
+
+# sanity: should be zero
+sum(is.na(superclone_counts_fixed$date))
 
 
-g1 <- gt[, ind1]
-g2 <- gt[, ind2]
 
-# Convert genotypes
-g1_num <- geno_numeric(g1)
-g2_num <- geno_numeric(g2)
+png("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts_withA_sigs.png", res = 600,
+    width = 16000, height = 5000)
 
-# Keep only positions present in both individuals
-valid_sites <- !is.na(g1_num) & !is.na(g2_num)
+ggplot(superclone_counts_fixed,
+       aes(x = date,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+           fill = superclone,
+           label = superclone)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.3, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_manual(
+    values = fill_colors,
+    breaks = other_clones  # only show non-OO* in legend
+  ) +
+  theme_bw() +
+  facet_grid(~accuratelocation, scales = "free_x") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Superclones Over Time",
+       y = "Count",
+       x = "Timepoint")
 
-# Compute dxy
-dxy <- mean(abs(g1_num[valid_sites] - g2_num[valid_sites]))
-dxy
-mu <- 1.75e-7          # mutation rate per site per generation
-gens_per_year <- 6     # adjust to your species if known
+dev.off()
 
-genome_size <- 14601   # or total callable sites in your genome
-dxy_genome <- dxy * (length(g1_num) / genome_size)
-years_divergence <- dxy_genome / (2 * mu) * gens_per_year
-years_divergence
+superclone_counts_fixed2 <- superclone_counts_fixed %>%
+  mutate(
+    date = as.Date(date),
+    date_f = factor(format(date, "%Y-%m-%d"),
+                    levels = sort(unique(format(date, "%Y-%m-%d"))))
+  )
+
+png("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts_withA_sigs.png",
+    res = 600, width = 14000, height = 5000)
+
+ggplot(superclone_counts_fixed2,
+       aes(x = date_f,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+           fill = superclone,
+           label = superclone)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.5, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_x_discrete(drop = TRUE) +
+  scale_fill_manual(values = fill_colors, breaks = other_clones) +
+  theme_bw() +
+  facet_grid(~accuratelocation, scales = "free_x", space = "free_x") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Superclones Over Time", y = "Count", x = "Timepoint")
+
+dev.off()
+
+
+
+# -------------------------------
+# Figure 1: Mitotype transitions over time
+# -------------------------------
+p_mitotype <- ggplot(mitotype_counts,
+       aes(x = date, 
+           stratum = mitotype, 
+           alluvium = mitotype, 
+           y = count,
+           fill = mitotype,
+           label = mitotype)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.3, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_viridis_d(option = "C") +
+  theme_bw() +
+  facet_grid(~accuratelocation, scales = "free_x") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Mitotype Transitions Over Time",
+       y = "Count",
+       x = "Timepoint")
+
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/mitotype_counts.pdf",
+  plot = p_mitotype,
+  width = 16,
+  height = 8
+)
+
+
+
+
+
+# -------------------------------
+# Figure 3: Superclones aggregated across ponds
+# -------------------------------
+p_superclone_ponds <- ggplot(superclone_counts,
+       aes(x = accuratelocation,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+           fill = superclone,
+           label = superclone)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.3, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_manual(values = fill_colors, breaks = other_clones) +
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Superclones Across Ponds",
+       y = "Count",
+       x = "Pond")
+
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts_overponds.pdf",
+  plot = p_superclone_ponds,
+  width = 10,
+  height = 8
+)
+
+
+
+# -------------------------------
+# Figure 4: Superclones across ponds by year
+# -------------------------------
+p_superclone_byyear <- ggplot(plot_df,
+       aes(x = accuratelocation,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+           fill = superclone,
+           label = superclone)) +
+  geom_flow(stat = "flow", aes.flow = "forward",
+            alpha = 0.5, width = 0.3, knot.pos = 0.4) +
+  geom_stratum(width = 0.3, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_manual(values = fill_colors, breaks = other_clones) +
+  facet_wrap(~ year, scales = "free_x") +
+  labs(title = "Superclones Across Ponds by Year",
+       x = "Pond", y = "Count") +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    strip.background = element_rect(fill = "grey90"),
+    strip.text = element_text(size = 12, face = "bold")
+  )
+
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts_overponds_byyear.pdf",
+  plot = p_superclone_byyear,
+  width = 14,
+  height = 10
+)
+
+
+
+# -------------------------------
+# Figure 5: Genomic × mitotype combinations
+# -------------------------------
+p_genxmito <- ggplot(combos, aes(x = Group.x, y = n, col = Group.y)) +
+  geom_point(position = position_jitter(width = 0.2, height = 0)) +
+  ylim(0, 55) +
+  geom_text(aes(label = n), vjust = -0.5, size = 4) +
+  labs(x = "Superclone",
+       y = "Count",
+       title = "Counts of Genomic × Mitotype Combinations") +
+  theme_bw()
+
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/genxmitotypes.pdf",
+  plot = p_genxmito,
+  width = 8,
+  height = 10
+)
+
+
+
+# -------------------------------
+# Figure 6: Superclones over time with A signatures
+# -------------------------------
+p_superclone_A <- ggplot(superclone_counts_fixed,
+       aes(x = date,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+           fill = superclone,
+           label = superclone)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.3, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_fill_manual(values = fill_colors, breaks = other_clones) +
+  theme_bw() +
+  facet_grid(~accuratelocation, scales = "free_x") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Superclones Over Time (A Signatures)",
+       y = "Count",
+       x = "Timepoint")
+
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts_withA_sigs.pdf",
+  plot = p_superclone_A,
+  width = 18,
+  height = 8
+)
+
+
+
+# -------------------------------
+# Figure 7: Superclones over time with A signatures (discrete dates)
+# -------------------------------
+p_superclone_A2 <- ggplot(superclone_counts_fixed2,
+       aes(x = date_f,
+           stratum = superclone,
+           alluvium = superclone,
+           y = count,
+           fill = superclone,
+           label = superclone)) +
+  geom_flow(alpha = 0.5, width = 0.3) +
+  geom_stratum(width = 0.5, color = "grey30") +
+  geom_text(stat = "stratum", size = 3) +
+  scale_x_discrete(drop = TRUE) +
+  scale_fill_manual(values = fill_colors, breaks = other_clones) +
+  theme_bw() +
+  facet_grid(~accuratelocation, scales = "free_x", space = "free_x") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Superclones Over Time (A Signatures)",
+       y = "Count",
+       x = "Timepoint")
+
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/superclone_counts_withA_sigs_discrete.pdf",
+  plot = p_superclone_A2,
+  width = 18,
+  height = 8
+)

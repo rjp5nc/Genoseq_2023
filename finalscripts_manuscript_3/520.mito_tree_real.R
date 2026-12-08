@@ -460,24 +460,66 @@ pairwise_anno2 <- pairwise_anno %>%
 pairwise_anno2 <- pairwise_anno2 %>%
   mutate(mito_comp = as.character(mito_comp))
 
-p_box2 <- ggplot(pairwise_anno2, aes(x = mito_comp, y = prop_diff)) +
-  geom_boxplot(outlier.shape = NA) +
-  geom_jitter(width = 0.15, height = 0, alpha = 0.6) +
-  facet_wrap(~ class, scales = "free_x", nrow = 1) +
-  xlab("Mitotype Comparison") +
-  ylab("Proportion different (all sites)") +
-  ggtitle("Mitotype comparisons (pairwise, all sites)") +
-  theme_bw() +
-  theme(
-    axis.text.x = element_text(angle = 45, hjust = 1),
-    strip.background = element_rect(fill = "grey90")
-  )
+
+
 
 ggsave(out_png, p_box2, width = 15, height = 5, dpi = 600)
 ggsave(out_pdf, p_box2, width = 15, height = 5, dpi = 600)
 
 
-allfig <- ( p + p_fan) / p_box2 +
+
+
+
+
+pairwise_anno2 <- pairwise_anno2 %>%
+  mutate(
+    mito_comp2 = if_else(class == "between NA1 and NA2",
+                         "A/B/C x D/E/F",
+                         as.character(mito_comp)),
+    mito_comp2 = factor(mito_comp2)
+  )
+
+
+
+p_na2 <- ggplot(filter(pairwise_anno2, class == "within NA2 (A/B/C)"),
+                aes(x = mito_comp2, y = prop_diff)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, height = 0, alpha = 0.6) +
+  labs(x = NULL, y = "Proportion different (all sites)") +
+  ggtitle("Within NA2 (A/B/C)") + ylim(0,0.13)+
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+p_na1 <- ggplot(filter(pairwise_anno2, class == "within NA1 (D/E/F)"),
+                aes(x = mito_comp2, y = prop_diff)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.15, height = 0, alpha = 0.6) +
+  labs(x = NULL, y = NULL) +
+  ggtitle("Within NA1 (D/E/F)") + ylim(0,0.13)+
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+p_between <- ggplot(filter(pairwise_anno2, class == "between NA1 and NA2"),
+                    aes(x = mito_comp2, y = prop_diff)) +
+  geom_boxplot(outlier.shape = NA) +
+  geom_jitter(width = 0.05, height = 0, alpha = 0.6) +  # narrower jitter looks nicer here
+  labs(x = NULL, y = NULL) +
+  ggtitle("Between NA1 and NA2") + ylim(0,0.13)+
+  theme_bw() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+
+p_box2 <- p_na2 + p_na1 + p_between +
+  plot_layout(nrow = 1, widths = c(3, 3, 1)) +
+  plot_annotation(title = "Mitotype comparisons (pairwise, all sites)")
+
+allfig <- (p + p_fan) / p_box2 +
+  plot_layout(heights = c(2, 1)) +
   plot_annotation(tag_levels = "A")
 
-  ggsave("/scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/unique_snps_by_group/Trees_and_sim.pdf", allfig, width = 15, height = 10, dpi = 600)
+ggsave(
+  "/scratch/rjp5nc/UK2022_2024/NA1_Dobtusa/allsites_mito/unique_snps_by_group/Trees_and_sim.pdf",
+  allfig, width = 15, height = 10, dpi = 600
+)
+
+

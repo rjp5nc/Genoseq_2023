@@ -3,146 +3,337 @@
 #R
 
 library(data.table)
-fst_raw <- read.table("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/usobtusa_fst.txt",header = TRUE,sep = "\t")
-dxy_raw <- read.table("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/usobtusa_dxy.txt",header = TRUE,sep = "\t")
-pi_raw <- read.table("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/usobtusa_pi.txt",header = TRUE,sep = "\t")
+fst_raw <- read.table("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/usobtusa_fst_mito_nosup.txt",header = TRUE,sep = "\t")
+dxy_raw <- read.table("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/usobtusa_dxy_mito_nosup.txt",header = TRUE,sep = "\t")
+pi_raw <- read.table("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/usobtusa_pi_mito_nosup.txt",header = TRUE,sep = "\t")
 
 library(ggplot2)
 
 
-chrom_keep <- paste0("JAACYE0100000", sprintf("%02d", 1:12), ".1")
 
-# Subset the data
-fst_subset <- fst_raw[fst_raw$chromosome %in% chrom_keep, ]
+head(dxy_raw)
+summary(dxy_raw$avg_dxy)
 
-# Check
-unique(fst_subset$chromosome)
-
-# Clean up
-fst_clean <- na.omit(fst_subset)
+dxy_clean <- na.omit(dxy_raw)
 
 
-fst_clean$window_pos_1 <- as.numeric(fst_clean$window_pos_1)
-fst_clean$avg_wc_fst   <- as.numeric(fst_clean$avg_wc_fst)
+library(dplyr)
+library(tidyr)
 
-# Add combined comparison label
-fst_clean$comparison <- paste(fst_clean$pop1, fst_clean$pop2, sep = "_")
-
-# Save plot as PNG
-png("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/fst_manhattan.png",
-    width = 10000, height = 5000, res = 300)
-
-ggplot(fst_clean, aes(x = window_pos_1, y = avg_wc_fst)) +
-  geom_point(size = 0.5, alpha = 0.6, color = "darkblue") +
-  facet_grid(comparison ~ chromosome, scales = "free_x", space = "free_x") +
-  labs(
-    title = "Manhattan-style FST Plot",
-    x = "Genomic position (window start)",
-    y = "FST"
-  ) + ylim(0,1)+
-  theme_bw(base_size = 12) +
-  theme(
-    strip.text.x = element_text(size = 10, angle = 90),
-    strip.text.y = element_text(size = 8),
-    axis.text.x = element_blank(),
-    axis.ticks.x = element_blank(),
-    panel.grid.minor = element_blank()
+dxy_cmp <- dxy_clean %>%
+  mutate(
+    mito1 = sub(".*_", "", pop1),
+    mito2 = sub(".*_", "", pop2),
+    pop1 = paste(pop1),
+    pop2 = paste(pop2),
+    comparison = if_else(mito1 == mito2, "within", "between")
   )
 
-dev.off()
 
+table(dxy_cmp$comparison)
 
-
-
-
-
-
-
-chrom_keep <- paste0("JAACYE0100000", sprintf("%02d", 1:12), ".1")
-
-dxy_subset <- dxy_raw[dxy_raw$chromosome %in% chrom_keep, ]
-
-
-# Check
-unique(dxy_subset$chromosome)
-
-# Clean up
-dxy_clean <- na.omit(dxy_subset)
-
-
-dxy_clean$window_pos_1 <- as.numeric(dxy_clean$window_pos_1)
-dxy_clean$avg_dxy   <- as.numeric(dxy_clean$avg_dxy)
-
-# Add combined comparison label
-dxy_clean$comparison <- paste(dxy_clean$pop1, dxy_clean$pop2, sep = "_")
-
-# Save plot as PNG
-png("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_manhattan.png",
-    width = 10000, height = 5000, res = 300)
-
-ggplot(dxy_clean, aes(x = window_pos_1, y = avg_dxy)) +
-  geom_point(size = 0.5, alpha = 0.6, color = "darkblue") +
-  facet_grid(comparison ~ chromosome, scales = "free_x", space = "free_x") +
-  labs(
-    title = "Manhattan-style dxy Plot",
-    x = "Genomic position (window start)",
-    y = "dxy"
-  ) + ylim(0,1)+
-  theme_bw(base_size = 12) +
-  theme(
-    strip.text.x = element_text(size = 10, angle = 90),
-    strip.text.y = element_text(size = 8),
-    axis.text.x = element_blank(),
-    axis.ticks.x = element_blank(),
-    panel.grid.minor = element_blank()
+dxy_cmp %>%
+  group_by(comparison) %>%
+  summarise(
+    n = n(),
+    mean_dxy = mean(avg_dxy, na.rm = TRUE),
+    median_dxy = median(avg_dxy, na.rm = TRUE),
+    sd_dxy = sd(avg_dxy, na.rm = TRUE)
   )
 
-dev.off()
+dxy_cmp$avg_dxy <- as.numeric(dxy_cmp$avg_dxy)
 
-
-
-
-
-
-
-
-
-chrom_keep <- paste0("JAACYE0100000", sprintf("%02d", 1:12), ".1")
-
-pi_subset <- pi_raw[pi_raw$chromosome %in% chrom_keep, ]
-
-
-# Check
-unique(pi_subset$chromosome)
-
-# Clean up
-pi_clean <- na.omit(pi_subset)
-
-
-pi_clean$window_pos_1 <- as.numeric(pi_clean$window_pos_1)
-pi_clean$avg_pi   <- as.numeric(pi_clean$avg_pi)
-
-# Add combined comparison label
-
-# Save plot as PNG
-png("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/pi_manhattan.png",
-    width = 10000, height = 5000, res = 300)
-
-ggplot(pi_clean, aes(x = window_pos_1, y = avg_pi)) +
-  geom_point(size = 0.5, alpha = 0.6, color = "darkblue") +
-  facet_grid(pop ~ chromosome, scales = "free_x", space = "free_x") +
+plot <- ggplot(dxy_cmp, aes(x = comparison, y = avg_dxy)) +
+  geom_boxplot(outlier.shape = NA) +
+  theme_bw() +
   labs(
-    title = "Manhattan-style pi Plot",
-    x = "Genomic position (window start)",
-    y = "pi"
-  ) + ylim(0,1)+
-  theme_bw(base_size = 12) +
-  theme(
-    strip.text.x = element_text(size = 10, angle = 90),
-    strip.text.y = element_text(size = 8),
-    axis.text.x = element_blank(),
-    axis.ticks.x = element_blank(),
-    panel.grid.minor = element_blank()
+    x = NULL,
+    y = "Average dXY per window",
+    title = "Within- vs between-mitotype divergence"
+  ) 
+  
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmp_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+m1 <- dxy_cmp$mito1
+m2 <- dxy_cmp$mito2
+
+lo <- pmin(m1, m2)
+hi <- pmax(m1, m2)
+
+dxy_cmp$comp <- paste0(lo, "_", hi)
+
+
+unique(dxy_cmp$comp)
+
+plot <- ggplot(dxy_cmp, aes(x = comp, y = avg_dxy)) +
+  geom_boxplot(outlier.shape = NA) +
+  theme_bw() +
+  labs(
+    x = NULL,
+    y = "Average dXY per window",
+    title = "Within- vs between-mitotype divergence"
+  ) + ylim(0,0.02)
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmp_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+
+
+
+
+dxy_cmp$loc1 <- sub("_.*", "", dxy_cmp$pop1)
+dxy_cmp$loc2 <- sub("_.*", "", dxy_cmp$pop2)
+
+  
+dxy_cmpP66 <- subset(dxy_cmp, loc1 == "P66" & loc2 == "P66")
+
+
+
+plot <- ggplot(dxy_cmpP66, aes(x = comp, y = avg_dxy)) +
+  geom_boxplot(outlier.shape = NA) +
+  theme_bw() +
+  labs(
+    x = NULL,
+    y = "Average dXY per window",
+    title = "Within- vs between-mitotype divergence"
+  ) + ylim(0,0.02)
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmpP66_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+
+
+
+dxy_cmpP63 <- subset(dxy_cmp, loc1 == "P63" & loc2 == "P63")
+
+plot <- ggplot(dxy_cmpP63, aes(x = comp, y = avg_dxy)) +
+  geom_boxplot(outlier.shape = NA) +
+  theme_bw() +
+  labs(
+    x = NULL,
+    y = "Average dXY per window",
+    title = "Within- vs between-mitotype divergence"
+  ) + ylim(0,0.02)
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmpP63_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+
+
+
+dxy_cmp_no58 <- subset(
+  dxy_cmp,
+  !grepl("^P58_", pop1) & !grepl("^P58_", pop2)
+)
+
+
+
+plot <- ggplot(dxy_cmp_no58, aes(x = comp, y = avg_dxy)) +
+  geom_boxplot(outlier.shape = NA) +
+  theme_bw() +
+  labs(
+    x = NULL,
+    y = "Average dXY per window",
+    title = "Within- vs between-mitotype divergence"
+  ) + ylim(0,0.02)
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmp_no58_nosup.png",
+       plot = plot, width = 7, height = 3, dpi = 300)
+
+
+
+
+
+
+
+
+
+dxy_mat <- dxy_cmp %>%
+  group_by(pop1, pop2) %>%
+  summarise(
+    mean_dxy = mean(avg_dxy, na.rm = TRUE),
+    .groups = "drop"
   )
 
-dev.off()
+  dxy_mat_sym <- bind_rows(
+  dxy_mat,
+  dxy_mat %>% rename(pop1 = pop2, pop2 = pop1)
+) %>%
+  group_by(pop1, pop2) %>%
+  summarise(mean_dxy = mean(mean_dxy), .groups = "drop")
+
+
+  # pop_levels <- dxy_cmp %>%
+  # distinct(pop1, loc1, mito1) %>%
+  # arrange(loc1, mito1, pop1) %>%
+  # pull(pop1)
+
+
+  pop_levels <- dxy_cmp %>%
+  distinct(pop1, mito1, loc1) %>%
+  arrange(pop1, loc1, mito1) %>%   # <-- mitotype first
+  pull(pop1)
+
+dxy_mat_sym$pop1 <- factor(dxy_mat_sym$pop1, levels = pop_levels)
+dxy_mat_sym$pop2 <- factor(dxy_mat_sym$pop2, levels = pop_levels)
+
+
+dxy_mat_sym <- na.omit(dxy_mat_sym)
+
+plot <- ggplot(dxy_mat_sym, aes(x = pop1, y = pop2, fill = mean_dxy)) +
+  geom_tile() +
+  scale_fill_viridis_c(option = "magma", name = "Mean Dxy", limits = c(0.003, 0.006))+
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
+    axis.title = element_blank(),
+    panel.grid = element_blank()
+  ) +
+  labs(
+    title = "Mean Dxy between populations",
+    subtitle = "Averaged across genomic windows"
+  )
+
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmp_heatmap_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+dxy_mat_sym_nopop58 <- subset(
+  dxy_mat_sym,
+  !grepl("^P58_", pop1) & !grepl("^P58_", pop2)
+)
+
+plot <- ggplot(dxy_mat_sym_nopop58, aes(x = pop1, y = pop2, fill = mean_dxy)) +
+  geom_tile() +
+  scale_fill_viridis_c(option = "magma", name = "Mean dXY", limits = c(0.000, 0.008)) +
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
+    axis.title = element_blank(),
+    panel.grid = element_blank()
+  ) +
+  labs(
+    title = "Mean dXY between populations",
+    subtitle = "Averaged across genomic windows"
+  )
+
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmp_heatmap_nopop58_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+
+
+
+dxy_cmp2 <- dxy_cmp
+
+dxy_cmp2 <- dxy_cmp %>%
+  mutate(
+    window_pos_1 = as.numeric(window_pos_1),
+    window_pos_2 = as.numeric(window_pos_2)
+  )
+
+
+dxy_cmp2 <- dxy_cmp2 %>%
+  mutate(pos_mid = (window_pos_1 + window_pos_2) / 2)
+
+  library(dplyr)
+
+dxy_comp_avg <- dxy_cmp2 %>%
+  group_by(chromosome, pos_mid, comp) %>%
+  summarise(
+    mean_dxy = mean(avg_dxy, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+
+  chrom_order <- dxy_comp_avg %>%
+  distinct(chromosome) %>%
+  arrange(chromosome) %>%
+  pull(chromosome)
+
+chrom_offsets <- dxy_comp_avg %>%
+  group_by(chromosome) %>%
+  summarise(chr_len = max(pos_mid)) %>%
+  arrange(chromosome) %>%
+  mutate(offset = lag(cumsum(chr_len), default = 0))
+
+dxy_comp_avg <- dxy_comp_avg %>%
+  left_join(chrom_offsets, by = "chromosome") %>%
+  mutate(genome_pos = pos_mid + offset)
+
+
+
+library(ggplot2)
+
+ggplot(dxy_comp_avg, aes(x = genome_pos, y = mean_dxy)) +
+  geom_point(size = 0.3, alpha = 0.6) +
+  facet_wrap(~ comp, ncol = 1, scales = "free_y") +
+  theme_bw() +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank()
+  ) +
+  labs(
+    x = "Genome position",
+    y = "Mean dXY",
+    title = "Genome-wide dXY averaged by mitotype comparison"
+  )
+
+plot <- ggplot(dxy_comp_avg, aes(genome_pos, mean_dxy)) +
+  geom_point(size = 0.3, alpha = 0.6) +
+  facet_wrap(~ comp, ncol = 1, scales = "free_y") +
+  geom_vline(
+    data = chrom_offsets,
+    aes(xintercept = offset),
+    color = "grey70",
+    linewidth = 0.3
+  ) +
+  theme_bw() +
+  theme(
+    panel.grid = element_blank(),
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank()
+  )
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/dxy_cmp_heatmap_manhatten_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
+
+
+
+pi_clean <- na.omit(pi_raw)
+
+pi_clean <- as.data.table(pi_clean)
+
+pi_clean$avg_pi <- as.numeric(pi_clean$avg_pi)
+
+pi_clean <- na.omit(pi_clean)
+
+plot <- ggplot(pi_clean, aes(x = pop, y = avg_pi)) +
+  geom_boxplot(outlier.shape = NA) +
+  theme_bw() +
+  labs(
+    x = NULL,
+    y = "Average pi",
+    title = "pi"
+  ) + ylim(0,0.02)
+
+
+
+ggsave("/scratch/rjp5nc/UK2022_2024/daphnia_phylo/usdobtusa_indv/pi_nosup.png",
+       plot = plot, width = 7, height = 6, dpi = 300)
